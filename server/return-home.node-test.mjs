@@ -13,14 +13,14 @@ test('presence isolates levels and distributes only valid ghost poses', async t 
   t.after(() => new Promise(resolve => server.close(resolve)))
   const url=`ws://127.0.0.1:${server.address().port}${RETURN_HOME_WS}`
   const open = async level => { const ws = new WebSocket(url); await new Promise(resolve=>ws.once('open',resolve)); ws.send(JSON.stringify({type:'join',level})); return ws }
-  const a=await open(0), b=await open(0), c=await open(1)
+  const a=await open(0), b=await open(0), c=await open(21)
   const received=[]; b.on('message', data=>received.push(JSON.parse(data)))
   await new Promise(resolve=>setTimeout(resolve,80))
   a.send(JSON.stringify({type:'pose',aircraft:'P-51',p:[1,2,3],q:[0,0,0,1],v:[0,0,-10],gear:0}))
   await new Promise(resolve=>setTimeout(resolve,100))
   assert.equal(received.filter(x=>x.type==='pose').length,1)
   const presence=await (await fetch(`http://127.0.0.1:${server.address().port}/return-home/v1/presence`)).json()
-  assert.deepEqual(presence.levels, {'0':2,'1':1})
+  assert.deepEqual(presence.levels, {'0':2,'21':1})
   const unavailable=await fetch(`http://127.0.0.1:${server.address().port}/return-home/v1/leaderboard?mission=x`,{headers:{'X-Player-ID':'a'.repeat(64)}})
   assert.equal(unavailable.status,503)
   for(const ws of [a,b,c]) ws.terminate()

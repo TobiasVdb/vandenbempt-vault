@@ -68,7 +68,7 @@ export function createReturnHomeService({ app, pool, isDbReady }) {
     socket.on('message', raw => {
       let message
       try { message = JSON.parse(raw.toString()) } catch { return }
-      if (message?.type === 'join' && level === null && Number.isInteger(message.level) && message.level >= 0 && message.level <= 20) {
+      if (message?.type === 'join' && level === null && Number.isInteger(message.level) && message.level >= 0 && message.level <= 21) {
         level = String(message.level)
         if (!rooms.has(level)) rooms.set(level, new Map())
         const room = rooms.get(level)
