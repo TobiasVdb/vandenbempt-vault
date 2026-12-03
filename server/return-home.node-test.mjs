@@ -1,0 +1,27 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import express from 'express'
+import http from 'node:http'
+import { WebSocket } from 'ws'
+import { createReturnHomeService, RETURN_HOME_WS } from './return-home.mjs'
+
+test('presence isolates levels and distributes only valid ghost poses', async t => {
+  const app = express(); app.use(express.json()); const service = createReturnHomeService({ app, pool: null, isDbReady: () => false })
+  const server = http.createServer(app)
+  server.on('upgrade', (req,socket,head) => { if (req.url === RETURN_HOME_WS) service.handleUpgrade(req,socket,head); else socket.destroy() })
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  t.after(() => new Promise(resolve => server.close(resolve)))
+  const url=`ws://127.0.0.1:${server.address().port}${RETURN_HOME_WS}`
+  const open = async level => { const ws = new WebSocket(url); await new Promise(resolve=>ws.once('open',resolve)); ws.send(JSON.stringify({type:'join',level})); return ws }
+  const a=await open(0), b=await open(0), c=await open(1)
+  const received=[]; b.on('message', data=>received.push(JSON.parse(data)))
+  await new Promise(resolve=>setTimeout(resolve,80))
+  a.send(JSON.stringify({type:'pose',aircraft:'P-51',p:[1,2,3],q:[0,0,0,1],v:[0,0,-10],gear:0}))
+  await new Promise(resolve=>setTimeout(resolve,100))
+  assert.equal(received.filter(x=>x.type==='pose').length,1)
+  const presence=await (await fetch(`http://127.0.0.1:${server.address().port}/return-home/v1/presence`)).json()
+  assert.deepEqual(presence.levels, {'0':2,'1':1})
+  const unavailable=await fetch(`http://127.0.0.1:${server.address().port}/return-home/v1/leaderboard?mission=x`,{headers:{'X-Player-ID':'a'.repeat(64)}})
+  assert.equal(unavailable.status,503)
+  for(const ws of [a,b,c]) ws.terminate()
+})

@@ -17,6 +17,7 @@ import { createNycTripService, initializeNycTripDatabase } from './nyc-trip.mjs'
 import { registerRootAccess } from './root-access.mjs'
 import { createHawStore, initializeHawCms, registerHawCms } from './haw-cms.mjs'
 import { registerRocketRedirect } from './rocket-redirect.mjs'
+import { createReturnHomeService, initializeReturnHomeDatabase, RETURN_HOME_WS } from './return-home.mjs'
 
 const { Pool } = pg
 const app = express()
@@ -242,6 +243,8 @@ let familyTasksDbReady = false
 let familyTasksDbInitError = ''
 const poolConfig = getPoolConfig()
 const pool = poolConfig ? new Pool(poolConfig) : null
+let returnHomeDbReady = false
+const returnHome = createReturnHomeService({ app, pool, isDbReady: () => returnHomeDbReady })
 // Rocket runs on its dedicated droplet; retain old public bookmarks.
 registerRocketRedirect(app)
 let nycTripDbReady = false
@@ -3251,7 +3254,12 @@ if (fs.existsSync(distDir)) {
 }
 
 const server = http.createServer(app)
-ringEater.attachWebSocketServer(server, { sharedPaths: bobCoop ? [BOB_COOP_PATH] : [] })
+ringEater.attachWebSocketServer(server, { sharedPaths: bobCoop ? [BOB_COOP_PATH, RETURN_HOME_WS] : [RETURN_HOME_WS] })
+server.on('upgrade', (request, socket, head) => {
+  let pathname
+  try { pathname = new URL(request.url, 'http://localhost').pathname } catch { return }
+  if (pathname === RETURN_HOME_WS) returnHome.handleUpgrade(request, socket, head)
+})
 if (bobCoop) {
   server.on('upgrade', (request, socket, head) => {
     let url
@@ -3277,6 +3285,16 @@ if (bobCoop) {
 }
 
 initializeDatabase()
+  .then(async () => {
+    if (pool && dbReady) {
+      try {
+        await initializeReturnHomeDatabase(pool)
+        returnHomeDbReady = true
+      } catch (error) {
+        console.error("Return Home leaderboard initialization failed:", error)
+      }
+    }
+  })
   .catch((error) => {
     dbInitError = error instanceof Error ? error.message : 'Database initialization failed.'
     console.error('Database initialization failed:', error)
