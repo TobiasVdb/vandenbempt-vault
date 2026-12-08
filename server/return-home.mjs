@@ -68,7 +68,7 @@ export function createReturnHomeService({ app, pool, isDbReady }) {
     socket.on('message', raw => {
       let message
       try { message = JSON.parse(raw.toString()) } catch { return }
-      if (message?.type === 'join' && level === null && Number.isInteger(message.level) && message.level >= 0 && message.level <= 29) {
+      if (message?.type === 'join' && level === null && Number.isInteger(message.level) && message.level >= 0 && message.level <= 127) {
         level = String(message.level)
         if (!rooms.has(level)) rooms.set(level, new Map())
         const room = rooms.get(level)
@@ -80,7 +80,7 @@ export function createReturnHomeService({ app, pool, isDbReady }) {
       if (message?.type !== 'pose' || level === null || Date.now() - last < 40) return
       const { aircraft, p, q, v, gear } = message
       const vector = (v, n, limit) => Array.isArray(v) && v.length === n && v.every(x => Number.isFinite(x) && Math.abs(x) <= limit)
-      if (!['P-51','Baron','DC-3','L-1049','A400M','SR-71','XB-70','B-17','F-35A','Space Shuttle'].includes(aircraft) || !vector(p,3,20000000) || !vector(q,4,1.1) || !vector(v,3,3000) || !Number.isFinite(gear) || gear < 0 || gear > 1) return
+      if (!['P-51','Baron','DC-3','L-1049','A400M','SR-71','XB-70','B-17','F-35A','DC-7C','VC-25B','Space Shuttle'].includes(aircraft) || !vector(p,3,20000000) || !vector(q,4,1.1) || !vector(v,3,3000) || !Number.isFinite(gear) || gear < 0 || gear > 1) return
       const qlen = Math.hypot(...q)
       if (qlen < .9 || qlen > 1.1) return
       last = Date.now()
